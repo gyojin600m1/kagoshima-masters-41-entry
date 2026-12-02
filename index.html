@@ -124,6 +124,14 @@ button:focus-visible,select:focus-visible,[role="button"]:focus-visible{outline:
 .prow-body .detail-item{font-size:13px;}
 .break-row{text-align:center;font-size:13px;color:var(--text2);padding:8px 0 10px;letter-spacing:.1em;}
 .tabs{display:grid;grid-template-columns:1fr 1fr;}
+.day-card{background:var(--card-bg);border:1px solid var(--accent2);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;}
+.day-head{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border:0;background:transparent;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:left;}
+.day-body{display:none;border-top:1px solid var(--border);padding:4px 0;}
+.day-card.open .day-body{display:block;}
+.day-row{display:flex;gap:10px;padding:8px 14px;font-size:14px;line-height:1.5;}
+.day-row .t{color:var(--accent);font-weight:700;min-width:92px;flex-shrink:0;}
+.day-note{font-size:13px;color:var(--text2);padding:6px 14px 10px;line-height:1.6;}
+.bs-tag{font-size:13px;color:#1a1a2e;background:#ffd166;border-radius:6px;padding:1px 8px;font-weight:700;}
 </style>
 </head>
 <body>
@@ -206,6 +214,7 @@ button:focus-visible,select:focus-visible,[role="button"]:focus-visible{outline:
       <button type="button" class="gchip" aria-pressed="false" onclick="setGender(4,'female',this)">🔴 女子</button>
       <button type="button" class="gchip" aria-pressed="false" onclick="setGender(4,'mixed',this)">🟣 混合</button>
     </div>
+    <div class="day-card open" id="dayCard"><button type="button" class="day-head" aria-expanded="true" onclick="const c=this.parentNode;c.classList.toggle('open');this.setAttribute('aria-expanded',c.classList.contains('open'));this.lastChild.textContent=c.classList.contains('open')?'▲':'▼'">📅 当日のスケジュール（12/6）<span>▲</span></button><div class="day-body"><div class="day-row"><span class="t">8:00</span><span>入場（1階正面玄関から）</span></div><div class="day-row"><span class="t">8:10〜8:40</span><span>アップ</span></div><div class="day-row"><span class="t">8:10〜9:10</span><span>サブプールアップ（開会式中は使用禁止）</span></div><div class="day-row"><span class="t">8:40〜9:00</span><span>公式スタート練習</span></div><div class="day-row"><span class="t">9:00〜</span><span>監督者会議</span></div><div class="day-row"><span class="t">9:10〜</span><span>開会式（連続出場者表彰・ベストスイマー表彰・会長挨拶）</span></div><div class="day-row"><span class="t">9:30〜</span><span>競技開始</span></div><div class="day-row"><span class="t">13:24</span><span>競技終了予定</span></div><div class="day-row"><span class="t">競技終了後</span><span>閉会式</span></div><div class="day-note">🏅 ベストスイマー表彰の対象者は 9:00 までに招集席へ<br>🏊 レース後は両サイドのレーンで呼吸を整えてから退水</div></div></div>
     <div id="statusBar4" class="status-bar" role="status" aria-live="polite" aria-atomic="true" style="display:none"></div>
     <div id="result4"></div>
   </div>
@@ -234,6 +243,7 @@ const RELAY_KEY=RELAY.map(r=>{
   });
   return aliases.join('\n');
 });
+const BEST_SWIMMERS=new Set([239,119,240,48,286,352]);
 const unknownGen=sw.filter(s=>s.gen!=='男'&&s.gen!=='女');
 if(unknownGen.length)console.warn('性別不明の選手:',unknownGen.map(s=>s.no+' '+s.name).join(', '));
 const STROKES=['自由形','背泳ぎ','平泳ぎ','バタフライ','個人メドレー'];
@@ -324,7 +334,7 @@ function doSearch(kw){
   results.forEach(s=>{
     const card=document.createElement('div');card.className='swimmer-card';
     const rows=s.ev.map(e=>({e,p:progOf(e.st,e.di,genCode(s))})).sort((a,b)=>(a.p?a.p[0]:999)-(b.p?b.p[0]:999)).map(({e,p})=>`<div class="detail-item">${progTag(p)}${esc(e.di)}m ${esc(e.st)}<span class="cls-tag">${esc(e.cl)}</span><span class="time-tag">${esc(e.tm)}</span></div>`).join('');
-    card.innerHTML=`<button type="button" class="card-header" aria-expanded="false" aria-controls="details-${s.no}" onclick="toggleCard(this)"><span class="card-top"><span class="swimmer-name">${esc(s.name)}<span class="swimmer-yomi">${esc(s.yomi)}</span></span><span class="badge">${s.ev.length?s.ev.length+'種目':'個人種目なし'}</span></span><span class="card-meta"><span class="swimmer-team">🏊 ${esc(s.sc)}</span><span class="age-tag">${esc(s.age)}歳${s.gr?' / '+esc(s.gr):''}</span>${genTag(s)}</span><span class="toggle-hint">▼ タップで出場種目を表示</span></button><div class="details" id="details-${s.no}">${rows||'<div class="detail-item">個人種目のエントリーはありません</div>'}</div>`;
+    card.innerHTML=`<button type="button" class="card-header" aria-expanded="false" aria-controls="details-${s.no}" onclick="toggleCard(this)"><span class="card-top"><span class="swimmer-name">${esc(s.name)}<span class="swimmer-yomi">${esc(s.yomi)}</span></span><span class="badge">${s.ev.length?s.ev.length+'種目':'個人種目なし'}</span></span><span class="card-meta"><span class="swimmer-team">🏊 ${esc(s.sc)}</span><span class="age-tag">${esc(s.age)}歳${s.gr?' / '+esc(s.gr):''}</span>${genTag(s)}${BEST_SWIMMERS.has(s.no)?'<span class="bs-tag">🏅 ベストスイマー表彰</span>':''}</span><span class="toggle-hint">▼ タップで出場種目を表示</span></button><div class="details" id="details-${s.no}">${rows||'<div class="detail-item">個人種目のエントリーはありません</div>'}</div>`;
     container.appendChild(card);
   });
   if(relays.length){
